@@ -9,7 +9,7 @@ export type Difficulty = 'relaxed' | 'classic' | 'fast';
 
 export type WallMode = 'solid' | 'wrap';
 
-export type MatchMode = '2p' | '1p_bots' | '2p_bots';
+export type MatchMode = 'solo' | '2p' | '1p_bots' | '2p_bots';
 
 export type GameStatus = 'idle' | 'playing' | 'paused' | 'won' | 'gameover';
 

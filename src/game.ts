@@ -15,7 +15,7 @@ import type {
 export const DEFAULT_CONFIG: GameConfig = {
   gridSize: 24,
   difficulty: 'classic',
-  matchMode: '2p',
+  matchMode: 'solo',
   targetScore: 20,
   progressiveSpeed: true,
   wallMode: 'solid',
@@ -24,9 +24,9 @@ export const DEFAULT_CONFIG: GameConfig = {
 };
 
 export const DIFFICULTY_BASE_TICK_MS: Record<Difficulty, number> = {
-  relaxed: 165,
-  classic: 120,
-  fast: 85,
+  relaxed: 220,
+  classic: 170,
+  fast: 120,
 };
 
 export const ALL_DIRECTIONS: readonly Direction[] = ['up', 'down', 'left', 'right'];
@@ -47,7 +47,7 @@ const OPPOSITE_DIRECTION: Record<Direction, Direction> = {
 
 const MAX_DIRECTION_QUEUE = 2;
 export const PAUSE_PENALTY_INTERVAL_MS = 60_000;
-const MIN_TICK_MS = 55;
+const MIN_TICK_MS = 80;
 export const HUMAN_BITE_BONUS = 2;
 
 export function pointKey(p: Point): string {
@@ -122,6 +122,9 @@ function createStartingSnakes(gridSize: number, matchMode: MatchMode): SnakePlay
     score: 0,
   };
 
+  if (matchMode === 'solo') {
+    return [p1];
+  }
   if (matchMode === '2p') {
     return [p1, p2];
   }
@@ -364,73 +367,10 @@ function advanceCoord(
 }
 
 /**
- * Moves neutral human hazards periodically while avoiding walls, trees, snakes, and each other.
+ * Humans stand still in place so players can read their facing direction and steer around or behind them.
  */
-export function stepHumans(state: GameState, rng: RngFn = Math.random): readonly HumanHazard[] {
-  if (state.tickCount % 3 !== 0) {
-    return state.humans;
-  }
-
-  const treeKeys = new Set(state.trees.map(pointKey));
-  const snakeKeys = new Set<string>();
-  for (const snake of state.snakes) {
-    if (!snake.alive) continue;
-    for (const seg of snake.segments) {
-      snakeKeys.add(pointKey(seg));
-    }
-  }
-
-  const nextHumanPositions = new Set<string>();
-  const movedHumans: HumanHazard[] = [];
-
-  for (let i = 0; i < state.humans.length; i += 1) {
-    const human = state.humans[i];
-    const otherHumanKeys = new Set(nextHumanPositions);
-    for (let j = i + 1; j < state.humans.length; j += 1) {
-      otherHumanKeys.add(pointKey(state.humans[j].position));
-    }
-
-    const candidates: Direction[] = [
-      human.facing,
-      ...ALL_DIRECTIONS.filter((d) => d !== human.facing),
-    ];
-
-    // Occasionally change direction even if clear
-    if (rng() < 0.25) {
-      const turnIdx = Math.min(3, Math.floor(rng() * 4));
-      const alt = ALL_DIRECTIONS[turnIdx];
-      const idx = candidates.indexOf(alt);
-      if (idx > 0) {
-        candidates.splice(idx, 1);
-        candidates.unshift(alt);
-      }
-    }
-
-    let chosenPos: Point | null = null;
-    let chosenFacing = human.facing;
-
-    for (const dir of candidates) {
-      const target = advanceCoord(human.position, dir, state.config.gridSize, state.config.wallMode);
-      if (!target) continue;
-      const key = pointKey(target);
-      if (treeKeys.has(key) || snakeKeys.has(key) || otherHumanKeys.has(key)) {
-        continue;
-      }
-      chosenPos = target;
-      chosenFacing = dir;
-      break;
-    }
-
-    const finalPos = chosenPos ?? human.position;
-    nextHumanPositions.add(pointKey(finalPos));
-    movedHumans.push({
-      ...human,
-      position: finalPos,
-      facing: chosenFacing,
-    });
-  }
-
-  return movedHumans;
+export function stepHumans(state: GameState, _rng: RngFn = Math.random): readonly HumanHazard[] {
+  return state.humans;
 }
 
 /**

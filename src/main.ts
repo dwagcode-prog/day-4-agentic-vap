@@ -362,3 +362,58 @@ function frame(nowMs: number): void {
 
 syncHudAndOverlay(lastFrameMs);
 window.requestAnimationFrame(frame);
+
+// Fingertip swipe controls on the canvas for mobile phones
+let touchStartX: number | null = null;
+let touchStartY: number | null = null;
+const SWIPE_THRESHOLD_PX = 22;
+
+canvas.addEventListener(
+  'touchstart',
+  (event) => {
+    if (event.touches.length === 0) return;
+    const touch = event.touches[0];
+    touchStartX = touch.clientX;
+    touchStartY = touch.clientY;
+  },
+  { passive: true },
+);
+
+canvas.addEventListener(
+  'touchmove',
+  (event) => {
+    if (touchStartX === null || touchStartY === null || event.touches.length === 0) return;
+    event.preventDefault();
+    const touch = event.touches[0];
+    const dx = touch.clientX - touchStartX;
+    const dy = touch.clientY - touchStartY;
+
+    if (Math.abs(dx) < SWIPE_THRESHOLD_PX && Math.abs(dy) < SWIPE_THRESHOLD_PX) {
+      return;
+    }
+
+    const dir: Direction =
+      Math.abs(dx) >= Math.abs(dy)
+        ? dx > 0
+          ? 'right'
+          : 'left'
+        : dy > 0
+          ? 'down'
+          : 'up';
+
+    handleDirectionInput('p1', dir);
+    // Reset anchor so continuous fingertip swipes work without lifting
+    touchStartX = touch.clientX;
+    touchStartY = touch.clientY;
+  },
+  { passive: false },
+);
+
+canvas.addEventListener(
+  'touchend',
+  () => {
+    touchStartX = null;
+    touchStartY = null;
+  },
+  { passive: true },
+);

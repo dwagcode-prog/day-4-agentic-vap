@@ -126,21 +126,21 @@ describe('isHumanFacingSnake, stepHumans, and computeBotDirection', () => {
     assert.equal(isHumanFacingSnake(human, { x: 10, y: 9 }), false);
   });
 
-  it('moves humans periodically without stepping onto trees or snakes', () => {
+  it('keeps humans standing still in place', () => {
     const base = createInitialState(
-      { gridSize: 10, matchMode: '2p', treeCount: 0, humanCount: 0 },
+      { gridSize: 10, matchMode: 'solo', treeCount: 0, humanCount: 0 },
       { autoStart: true },
     );
-    const trappedState: GameState = {
+    const standingState: GameState = {
       ...base,
       tickCount: 3,
-      trees: [{ x: 6, y: 5 }],
       humans: [{ id: 'h1', position: { x: 5, y: 5 }, facing: 'right' }],
     };
 
-    const moved = stepHumans(trappedState, () => 0);
-    assert.equal(moved.length, 1);
-    assert.equal(pointsEqual(moved[0].position, { x: 6, y: 5 }), false);
+    const nextHumans = stepHumans(standingState, () => 0);
+    assert.equal(nextHumans.length, 1);
+    assert.equal(pointsEqual(nextHumans[0].position, { x: 5, y: 5 }), true);
+    assert.equal(nextHumans[0].facing, 'right');
   });
 
   it('steers AI bots away from trees and facing humans', () => {
@@ -358,7 +358,7 @@ describe('togglePause, applyPauseDecay, and getTickIntervalMs', () => {
     const base = createInitialState({ difficulty: 'classic', progressiveSpeed: true });
     const boosted: GameState = {
       ...base,
-      snakes: [{ ...base.snakes[0], score: 10 }, base.snakes[1]],
+      snakes: [{ ...base.snakes[0], score: 10 }],
     };
     assert.ok(getTickIntervalMs(boosted) < getTickIntervalMs(base));
   });
