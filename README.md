@@ -1,45 +1,36 @@
-# Chroma Snake (`naagin-1`)
+# Chroma Snake Arena (`naagin-1`)
 
-A TypeScript + HTML5 Canvas Snake web app built with Vite. The snake starts with a fresh color palette every game and shifts colors on every score increment.
+A multiplayer TypeScript + HTML5 Canvas Snake arena built with Vite and ready for **one-click import & deployment on Vercel**.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/dwagcode-prog/naagin-1)
 
 ## Features
 
-- **Dynamic Snake Colors**: Rotates base hues across each new game (`Game #1`, `Game #2`, ...) and shifts hue (`+37°`) with every point scored, synced with the HUD badge and goal progress bar.
-- **Configurable Goals**: Target `10`, `20`, `30` points, or `Endless` mode (with the option to continue in Endless mode after reaching a goal).
-- **Pause Score Decay**: Pausing deducts `1` point for each full minute paused (clamped at `0`), with a live timer and countdown in the Pause overlay.
-- **Difficulty & Wall Modes**: `Relaxed`, `Classic`, and `Fast` speeds (with progressive speed-up) and `Solid` or `Wrap` wall modes.
-- **Controls**:
-  - `Arrow` keys or `WASD` — Move (with a 2-step turn buffer blocking 180° self-reversals)
-  - `Space` or `P` — Pause / Resume
-  - `R` — Start a new game (with a new snake color)
-  - On-screen D-pad on narrow/touch screens
+- **Multiplayer & AI Bots**: Play **2P Local** (`WASD` vs `Arrow` keys), **1P + Bots**, or **2P + Bots**.
+- **Distinct Dynamic Snake Colors**: Every snake starts with a distinct color slot (`90°` hue separation), shifts color on every score increment (`+37°`), and rotates palettes across every new game.
+- **Body Collision & Food Drops**: Snakes die if they collide with another snake's body (or head-on), and every segment of the dead snake's body drops collectible tinted food onto the board.
+- **Trees & Directional Humans**:
+  - **Trees**: Static obstacles that kill any colliding snake (dropping body food).
+  - **Humans**: Neutral walkers with a visible forward vision cone. If a human is **facing** the approaching snake, the snake dies; if the human is **not facing** the snake (approaching from behind or the side), the snake **bites the human** for `+2` bonus points and grows!
+- **Configurable Goals & Pause Decay**: Choose `10`, `20`, `30` points, or `Endless`, `Relaxed`/`Classic`/`Fast` speeds, and `Solid`/`Wrap` walls. Pausing deducts `1` point per full minute paused (clamped at `0`).
 
-## Project Structure
+## Controls
 
-```text
-snake_game/
-├── index.html
-├── package.json
-├── tsconfig.json
-├── src/
-│   ├── types.ts      # Shared TypeScript interfaces and types
-│   ├── game.ts       # Pure game engine (state, movement, goals, pause decay)
-│   ├── colors.ts     # Per-game and per-score dynamic snake palettes
-│   ├── renderer.ts   # High-DPI HTML5 Canvas 2D renderer
-│   ├── main.ts       # Game loop, controls, HUD sync, localStorage persistence
-│   └── styles.css    # Dark-mode layout and styling
-└── tests/
-    └── game.test.ts  # Unit tests using Node's built-in test runner
-```
+- **Player 1**: `W`, `A`, `S`, `D` (or `Arrow` keys in `1P + Bots` mode)
+- **Player 2**: `Arrow` keys (`2P Local` / `2P + Bots`)
+- **Pause / Resume**: `Space` or `P`
+- **New Game**: `R`
 
-## Getting Started
+## One-Click Vercel Deployment
+
+[vercel.json](vercel.json) is preconfigured for Vite (`npm run build` → `dist/`). Import `https://github.com/dwagcode-prog/naagin-1` in Vercel and click **Deploy** with zero extra environment variables or build overrides.
+
+## Local Development & Scripts
 
 ```powershell
 npm install
 npm run dev
 ```
-
-## Scripts
 
 - `npm run dev` — Start the Vite development server
 - `npm run typecheck` — Run strict TypeScript type-checking (`tsc --noEmit`)

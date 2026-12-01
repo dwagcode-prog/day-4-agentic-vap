@@ -3,27 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Chroma Snake — TypeScript Edition</title>
+    <title>Chroma Snake Arena — Multiplayer TypeScript Edition</title>
   </head>
   <body>
     <main class="app">
       <header class="header">
         <div class="title-group">
-          <h1>Chroma Snake</h1>
+          <h1>Chroma Snake Arena</h1>
           <div class="badges">
             <span id="game-badge" class="badge">Game #1</span>
-            <span id="color-badge" class="badge color-badge">
-              <span id="color-swatch" class="color-swatch" aria-hidden="true"></span>
-              <span id="color-name">Emerald</span>
-            </span>
+            <span class="badge">Avoid facing humans · Bite from behind (+2)</span>
           </div>
         </div>
 
         <div class="stats" aria-live="polite">
-          <div class="stat-card">
-            <span class="stat-label">Score</span>
-            <strong id="score-value" class="stat-value">0</strong>
-          </div>
           <div class="stat-card">
             <span class="stat-label">Goal</span>
             <strong id="goal-value" class="stat-value">0 / 20</strong>
@@ -39,7 +32,18 @@
         <div id="goal-progress" class="goal-progress"></div>
       </div>
 
+      <section id="players-bar" class="players-bar" aria-label="Players Scoreboard"></section>
+
       <section class="controls-bar" aria-label="Game Settings">
+        <label class="control">
+          <span>Mode</span>
+          <select id="mode-select">
+            <option value="2p" selected>2P Local</option>
+            <option value="1p_bots">1P + Bots</option>
+            <option value="2p_bots">2P + Bots</option>
+          </select>
+        </label>
+
         <label class="control">
           <span>Speed</span>
           <select id="difficulty-select">
@@ -67,6 +71,15 @@
           </select>
         </label>
 
+        <label class="control">
+          <span>Arena</span>
+          <select id="hazard-select">
+            <option value="standard" selected>8 Trees · 3 Humans</option>
+            <option value="dense">12 Trees · 5 Humans</option>
+            <option value="clear">Open (0)</option>
+          </select>
+        </label>
+
         <div class="action-buttons">
           <button id="pause-btn" type="button" class="btn btn-secondary">Pause</button>
           <button id="restart-btn" type="button" class="btn btn-secondary">New Game</button>
@@ -74,17 +87,17 @@
       </section>
 
       <section class="board-wrapper">
-        <canvas id="game-canvas" width="480" height="480" aria-label="Snake game board"></canvas>
+        <canvas id="game-canvas" width="520" height="520" aria-label="Multiplayer Snake board"></canvas>
 
         <div id="overlay" class="overlay" role="dialog" aria-modal="false">
           <div class="overlay-card">
-            <h2 id="overlay-title">Ready to Play</h2>
+            <h2 id="overlay-title">Ready to Battle</h2>
             <p id="overlay-subtitle">
-              Snake shifts color on every point and starts fresh every game. Pausing deducts 1 pt per minute.
+              Each snake has a unique color that shifts with every score. Hit a body, tree, or facing human to drop food along your body — or bite humans from behind for +2 pts!
             </p>
             <p id="pause-timer-text" class="pause-timer hidden"></p>
             <div class="overlay-actions">
-              <button id="primary-action-btn" type="button" class="btn btn-primary">Start Game</button>
+              <button id="primary-action-btn" type="button" class="btn btn-primary">Start Match</button>
               <button id="secondary-action-btn" type="button" class="btn btn-secondary hidden">
                 New Game
               </button>
@@ -93,7 +106,7 @@
         </div>
       </section>
 
-      <section class="dpad" aria-label="Directional controls">
+      <section class="dpad" aria-label="Player 1 Directional controls">
         <button type="button" class="dpad-btn dpad-up" data-dir="up" aria-label="Move Up">▲</button>
         <div class="dpad-mid">
           <button type="button" class="dpad-btn" data-dir="left" aria-label="Move Left">◀</button>
@@ -103,13 +116,13 @@
       </section>
 
       <footer class="footer-hints">
-        <span><kbd>Arrows</kbd> / <kbd>WASD</kbd> Move</span>
+        <span><kbd>WASD</kbd> Player 1</span>
+        <span><kbd>Arrows</kbd> Player 2 (or P1 in 1P+Bots)</span>
         <span><kbd>Space</kbd> / <kbd>P</kbd> Pause (-1 pt/min)</span>
-        <span><kbd>R</kbd> New Game (New Color)</span>
+        <span><kbd>R</kbd> New Game</span>
       </footer>
     </main>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
-

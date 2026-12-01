@@ -1,6 +1,7 @@
 import type { SnakeTheme } from './types.ts';
 
 const GAME_BASE_HUES = [148, 198, 272, 36, 338, 218, 92, 14] as const;
+const SLOT_HUE_OFFSETS = [0, 90, 180, 270] as const;
 const SCORE_HUE_STEP = 37;
 
 const HUE_NAMES: readonly { readonly maxHue: number; readonly name: string }[] = [
@@ -30,13 +31,22 @@ export function getHueName(hue: number): string {
 }
 
 /**
- * Computes a distinct snake color theme based on both the game number and current score.
- * Every new game starts on a different base hue, and every score shifts the active hue.
+ * Computes a distinct snake color theme based on game number, score, and player slotIndex.
+ * Every snake slot gets a 90-degree separated hue, every new game rotates base hues,
+ * and every score shifts the active hue.
  */
-export function getSnakeTheme(gameNumber: number, score: number): SnakeTheme {
+export function getSnakeTheme(
+  gameNumber: number,
+  score: number,
+  slotIndex = 0,
+): SnakeTheme {
   const safeGameIndex = Math.max(0, Math.floor(gameNumber) - 1);
+  const safeSlot = Math.max(0, Math.floor(slotIndex));
   const baseHue = GAME_BASE_HUES[safeGameIndex % GAME_BASE_HUES.length];
-  const headHue = normalizeHue(baseHue + Math.max(0, score) * SCORE_HUE_STEP);
+  const slotOffset =
+    SLOT_HUE_OFFSETS[safeSlot % SLOT_HUE_OFFSETS.length] +
+    Math.floor(safeSlot / SLOT_HUE_OFFSETS.length) * 45;
+  const headHue = normalizeHue(baseHue + slotOffset + Math.max(0, score) * SCORE_HUE_STEP);
   const tailHue = normalizeHue(headHue + 28);
 
   return {
@@ -64,4 +74,3 @@ export function getSegmentColor(theme: SnakeTheme, index: number, totalLength: n
   const lightness = Math.round(51 - ratio * 15);
   return `hsl(${hue} ${saturation}% ${lightness}%)`;
 }
-

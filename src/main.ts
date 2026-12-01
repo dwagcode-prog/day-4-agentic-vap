@@ -12,9 +12,16 @@ import {
   togglePause,
 } from './game.ts';
 import { renderBoard } from './renderer.ts';
-import type { Difficulty, Direction, GameConfig, GameState, WallMode } from './types.ts';
+import type {
+  Difficulty,
+  Direction,
+  GameConfig,
+  GameState,
+  MatchMode,
+  WallMode,
+} from './types.ts';
 
-const BEST_SCORE_KEY = 'chroma-snake-best-score';
+const BEST_SCORE_KEY = 'chroma-snake-arena-best-score';
 
 function loadBestScore(): number {
   try {
@@ -51,15 +58,16 @@ function mustGetElement<T extends HTMLElement>(id: string): T {
 
 const canvas = mustGetElement<HTMLCanvasElement>('game-canvas');
 const gameBadge = mustGetElement<HTMLSpanElement>('game-badge');
-const colorNameEl = mustGetElement<HTMLSpanElement>('color-name');
-const scoreValueEl = mustGetElement<HTMLElement>('score-value');
 const goalValueEl = mustGetElement<HTMLElement>('goal-value');
 const bestValueEl = mustGetElement<HTMLElement>('best-value');
 const goalProgressEl = mustGetElement<HTMLDivElement>('goal-progress');
+const playersBarEl = mustGetElement<HTMLElement>('players-bar');
 
+const modeSelect = mustGetElement<HTMLSelectElement>('mode-select');
 const difficultySelect = mustGetElement<HTMLSelectElement>('difficulty-select');
 const goalSelect = mustGetElement<HTMLSelectElement>('goal-select');
 const wallSelect = mustGetElement<HTMLSelectElement>('wall-select');
+const hazardSelect = mustGetElement<HTMLSelectElement>('hazard-select');
 
 const pauseBtn = mustGetElement<HTMLButtonElement>('pause-btn');
 const restartBtn = mustGetElement<HTMLButtonElement>('restart-btn');
@@ -73,10 +81,24 @@ const secondaryActionBtn = mustGetElement<HTMLButtonElement>('secondary-action-b
 
 function readSelectedConfig(): Partial<GameConfig> {
   const goalRaw = goalSelect.value;
+  const hazardPreset = hazardSelect.value;
+  let treeCount = 8;
+  let humanCount = 3;
+  if (hazardPreset === 'dense') {
+    treeCount = 12;
+    humanCount = 5;
+  } else if (hazardPreset === 'clear') {
+    treeCount = 0;
+    humanCount = 0;
+  }
+
   return {
+    matchMode: modeSelect.value as MatchMode,
     difficulty: difficultySelect.value as Difficulty,
     targetScore: goalRaw === 'endless' ? null : Number.parseInt(goalRaw, 10),
     wallMode: wallSelect.value as WallMode,
+    treeCount,
+    humanCount,
   };
 }
 
@@ -85,17 +107,52 @@ let bestScore = loadBestScore();
 let lastFrameMs = performance.now();
 let accumulatorMs = 0;
 
+function renderPlayersScoreboard(): void {
+  playersBarEl.innerHTML = '';
+  for (const snake of state.snakes) {
+    const theme = getSnakeTheme(state.gameNumber, snake.score, snake.slotIndex);
+    const chip = document.createElement('div');
+    chip.className = `player-chip${snake.alive ? '' : ' dead'}`;
+
+    const meta = document.createElement('div');
+    meta.className = 'player-meta';
+
+    const swatch = document.createElement('span');
+    swatch.className = 'color-swatch';
+    swatch.style.background = theme.headColor;
+    swatch.style.boxShadow = `0 0 10px ${theme.glowColor}`;
+
+    const name = document.createElement('span');
+    name.className = 'player-name';
+    name.textContent = snake.alive ? `${snake.name} (${theme.name})` : `${snake.name} ✕`;
+
+    meta.append(swatch, name);
+
+    const score = document.createElement('span');
+    score.className = 'player-score';
+    score.textContent = String(snake.score);
+
+    chip.append(meta, score);
+    playersBarEl.appendChild(chip);
+  }
+}
+
 function syncHudAndOverlay(nowMs: number): void {
-  const theme = getSnakeTheme(state.gameNumber, state.score);
-  document.documentElement.style.setProperty('--snake-accent', theme.headColor);
-  document.documentElement.style.setProperty('--snake-glow', theme.glowColor);
+  const leadSnake = state.snakes.reduce(
+    (best, current) => (current.score > best.score ? current : best),
+    state.snakes[0],
+  );
+  const leadTheme = getSnakeTheme(state.gameNumber, leadSnake.score, leadSnake.slotIndex);
+  document.documentElement.style.setProperty('--snake-accent', leadTheme.headColor);
+  document.documentElement.style.setProperty('--snake-glow', leadTheme.glowColor);
 
   gameBadge.textContent = `Game #${state.gameNumber}`;
-  colorNameEl.textContent = theme.name;
-  scoreValueEl.textContent = String(state.score);
 
-  if (state.score > bestScore) {
-    bestScore = state.score;
+  const topHumanScore = state.snakes
+    .filter((s) => !s.isBot)
+    .reduce((max, s) => Math.max(max, s.score), 0);
+  if (topHumanScore > bestScore) {
+    bestScore = topHumanScore;
     saveBestScore(bestScore);
   }
   bestValueEl.textContent = String(bestScore);
@@ -105,10 +162,12 @@ function syncHudAndOverlay(nowMs: number): void {
     goalValueEl.textContent = 'Endless';
     goalProgressEl.style.width = '100%';
   } else {
-    goalValueEl.textContent = `${state.score} / ${target}`;
-    const pct = Math.min(100, Math.round((state.score / Math.max(1, target)) * 100));
+    goalValueEl.textContent = `${leadSnake.score} / ${target}`;
+    const pct = Math.min(100, Math.round((leadSnake.score / Math.max(1, target)) * 100));
     goalProgressEl.style.width = `${pct}%`;
   }
+
+  renderPlayersScoreboard();
 
   pauseBtn.disabled = state.status !== 'playing' && state.status !== 'paused';
   pauseBtn.textContent = state.status === 'paused' ? 'Resume' : 'Pause';
@@ -124,36 +183,43 @@ function syncHudAndOverlay(nowMs: number): void {
   pauseTimerText.classList.add('hidden');
 
   if (state.status === 'idle') {
-    overlayTitle.textContent = 'Ready to Play';
+    overlayTitle.textContent = 'Ready to Battle';
     overlaySubtitle.textContent =
-      'Snake shifts color on every point and gets a fresh palette every game. Pausing deducts 1 pt per minute.';
-    primaryActionBtn.textContent = 'Start Game';
+      'Each snake has a unique color that shifts with every score. Hit a body, tree, or facing human to drop food along your body — or bite humans from behind for +2 pts!';
+    primaryActionBtn.textContent = 'Start Match';
   } else if (state.status === 'paused') {
     const totalPaused = getTotalPausedMs(state, nowMs);
     const msIntoCurrentMinute = totalPaused % PAUSE_PENALTY_INTERVAL_MS;
     const msUntilPenalty = PAUSE_PENALTY_INTERVAL_MS - msIntoCurrentMinute;
-    overlayTitle.textContent = 'Game Paused';
-    overlaySubtitle.textContent = 'Resume soon — 1 point is deducted for each full minute paused.';
+    overlayTitle.textContent = 'Match Paused';
+    overlaySubtitle.textContent = 'Resume soon — 1 point is deducted from alive snakes per minute paused.';
     pauseTimerText.textContent = `Paused: ${formatDuration(totalPaused)} · Next -1 pt in ${formatDuration(msUntilPenalty)}`;
     pauseTimerText.classList.remove('hidden');
     primaryActionBtn.textContent = 'Resume';
     secondaryActionBtn.textContent = 'New Game';
     secondaryActionBtn.classList.remove('hidden');
   } else if (state.status === 'won') {
+    const winners = state.snakes.filter((s) => state.winnerIds.includes(s.id));
+    const winnerLabel = winners.map((w) => `${w.name} (${w.score})`).join(' & ') || 'Winner';
     overlayTitle.textContent =
-      state.winReason === 'board_full' ? 'Perfect Board!' : 'Goal Reached!';
-    overlaySubtitle.textContent = `Score: ${state.score} · Active Color: ${theme.name}`;
-    if (state.winReason === 'goal') {
+      state.winReason === 'last_standing'
+        ? 'Last Snake Standing!'
+        : state.winReason === 'board_full'
+          ? 'Perfect Board!'
+          : 'Goal Reached!';
+    overlaySubtitle.textContent = `Winner: ${winnerLabel}`;
+    if (state.winReason === 'goal' || state.winReason === 'last_standing') {
       primaryActionBtn.textContent = 'Continue Endless';
-      secondaryActionBtn.textContent = 'New Game (New Color)';
+      secondaryActionBtn.textContent = 'New Game (New Colors)';
       secondaryActionBtn.classList.remove('hidden');
     } else {
-      primaryActionBtn.textContent = 'Play Again (New Color)';
+      primaryActionBtn.textContent = 'Play Again (New Colors)';
     }
   } else {
-    overlayTitle.textContent = 'Game Over';
-    overlaySubtitle.textContent = `Final Score: ${state.score} · Best: ${bestScore}`;
-    primaryActionBtn.textContent = 'Play Again (New Color)';
+    const summary = state.snakes.map((s) => `${s.name}: ${s.score}`).join(' · ');
+    overlayTitle.textContent = 'Match Over';
+    overlaySubtitle.textContent = summary;
+    primaryActionBtn.textContent = 'Play Again (New Colors)';
   }
 }
 
@@ -166,31 +232,42 @@ function startNewGame(autoStart: boolean): void {
   syncHudAndOverlay(performance.now());
 }
 
-function handleDirectionInput(dir: Direction): void {
+function handleDirectionInput(playerId: string, dir: Direction): void {
   if (state.status === 'idle') {
     state = { ...state, status: 'playing' };
   }
   if (state.status === 'playing') {
-    state = queueDirection(state, dir);
+    state = queueDirection(state, playerId, dir);
   }
 }
 
-const KEY_TO_DIRECTION: Record<string, Direction> = {
-  ArrowUp: 'up',
+const WASD_TO_DIRECTION: Record<string, Direction> = {
   KeyW: 'up',
-  ArrowDown: 'down',
   KeyS: 'down',
-  ArrowLeft: 'left',
   KeyA: 'left',
-  ArrowRight: 'right',
   KeyD: 'right',
 };
 
+const ARROWS_TO_DIRECTION: Record<string, Direction> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+};
+
 window.addEventListener('keydown', (event) => {
-  const dir = KEY_TO_DIRECTION[event.code];
-  if (dir) {
+  const p1Dir = WASD_TO_DIRECTION[event.code];
+  if (p1Dir) {
     event.preventDefault();
-    handleDirectionInput(dir);
+    handleDirectionInput('p1', p1Dir);
+    return;
+  }
+
+  const arrowDir = ARROWS_TO_DIRECTION[event.code];
+  if (arrowDir) {
+    event.preventDefault();
+    const hasPlayer2 = state.snakes.some((s) => s.id === 'p2' && !s.isBot);
+    handleDirectionInput(hasPlayer2 ? 'p2' : 'p1', arrowDir);
     return;
   }
 
@@ -226,7 +303,7 @@ primaryActionBtn.addEventListener('click', () => {
     state = { ...state, status: 'playing' };
   } else if (state.status === 'paused') {
     state = togglePause(state, performance.now());
-  } else if (state.status === 'won' && state.winReason === 'goal') {
+  } else if (state.status === 'won' && state.winReason !== 'board_full') {
     state = continueEndless(state);
   } else {
     startNewGame(true);
@@ -239,10 +316,10 @@ secondaryActionBtn.addEventListener('click', () => {
   startNewGame(true);
 });
 
-for (const select of [difficultySelect, goalSelect, wallSelect]) {
+for (const select of [modeSelect, difficultySelect, goalSelect, wallSelect, hazardSelect]) {
   select.addEventListener('change', () => {
     const config = readSelectedConfig();
-    if (state.status === 'idle') {
+    if (select === modeSelect || select === hazardSelect || state.status === 'idle') {
       state = createInitialState(config, { gameNumber: state.gameNumber });
     } else {
       state = {
@@ -258,7 +335,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((button) => {
   button.addEventListener('click', () => {
     const dir = button.dataset.dir as Direction | undefined;
     if (dir) {
-      handleDirectionInput(dir);
+      handleDirectionInput('p1', dir);
     }
   });
 });
@@ -278,12 +355,10 @@ function frame(nowMs: number): void {
     state = applyPauseDecay(state, nowMs);
   }
 
-  const theme = getSnakeTheme(state.gameNumber, state.score);
-  renderBoard(canvas, state, theme, nowMs);
+  renderBoard(canvas, state, nowMs);
   syncHudAndOverlay(nowMs);
   window.requestAnimationFrame(frame);
 }
 
 syncHudAndOverlay(lastFrameMs);
 window.requestAnimationFrame(frame);
-
