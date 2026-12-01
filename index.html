@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chroma Snake — TypeScript Edition</title>
+  </head>
+  <body>
+    <main class="app">
+      <header class="header">
+        <div class="title-group">
+          <h1>Chroma Snake</h1>
+          <div class="badges">
+            <span id="game-badge" class="badge">Game #1</span>
+            <span id="color-badge" class="badge color-badge">
+              <span id="color-swatch" class="color-swatch" aria-hidden="true"></span>
+              <span id="color-name">Emerald</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="stats" aria-live="polite">
+          <div class="stat-card">
+            <span class="stat-label">Score</span>
+            <strong id="score-value" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Goal</span>
+            <strong id="goal-value" class="stat-value">0 / 20</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Best</span>
+            <strong id="best-value" class="stat-value">0</strong>
+          </div>
+        </div>
+      </header>
+
+      <div class="goal-track" aria-hidden="true">
+        <div id="goal-progress" class="goal-progress"></div>
+      </div>
+
+      <section class="controls-bar" aria-label="Game Settings">
+        <label class="control">
+          <span>Speed</span>
+          <select id="difficulty-select">
+            <option value="relaxed">Relaxed</option>
+            <option value="classic" selected>Classic</option>
+            <option value="fast">Fast</option>
+          </select>
+        </label>
+
+        <label class="control">
+          <span>Goal</span>
+          <select id="goal-select">
+            <option value="10">10 pts</option>
+            <option value="20" selected>20 pts</option>
+            <option value="30">30 pts</option>
+            <option value="endless">Endless</option>
+          </select>
+        </label>
+
+        <label class="control">
+          <span>Walls</span>
+          <select id="wall-select">
+            <option value="solid" selected>Solid</option>
+            <option value="wrap">Wrap</option>
+          </select>
+        </label>
+
+        <div class="action-buttons">
+          <button id="pause-btn" type="button" class="btn btn-secondary">Pause</button>
+          <button id="restart-btn" type="button" class="btn btn-secondary">New Game</button>
+        </div>
+      </section>
+
+      <section class="board-wrapper">
+        <canvas id="game-canvas" width="480" height="480" aria-label="Snake game board"></canvas>
+
+        <div id="overlay" class="overlay" role="dialog" aria-modal="false">
+          <div class="overlay-card">
+            <h2 id="overlay-title">Ready to Play</h2>
+            <p id="overlay-subtitle">
+              Snake shifts color on every point and starts fresh every game. Pausing deducts 1 pt per minute.
+            </p>
+            <p id="pause-timer-text" class="pause-timer hidden"></p>
+            <div class="overlay-actions">
+              <button id="primary-action-btn" type="button" class="btn btn-primary">Start Game</button>
+              <button id="secondary-action-btn" type="button" class="btn btn-secondary hidden">
+                New Game
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="dpad" aria-label="Directional controls">
+        <button type="button" class="dpad-btn dpad-up" data-dir="up" aria-label="Move Up">▲</button>
+        <div class="dpad-mid">
+          <button type="button" class="dpad-btn" data-dir="left" aria-label="Move Left">◀</button>
+          <button type="button" class="dpad-btn" data-dir="down" aria-label="Move Down">▼</button>
+          <button type="button" class="dpad-btn" data-dir="right" aria-label="Move Right">▶</button>
+        </div>
+      </section>
+
+      <footer class="footer-hints">
+        <span><kbd>Arrows</kbd> / <kbd>WASD</kbd> Move</span>
+        <span><kbd>Space</kbd> / <kbd>P</kbd> Pause (-1 pt/min)</span>
+        <span><kbd>R</kbd> New Game (New Color)</span>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
+
